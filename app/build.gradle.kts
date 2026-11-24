@@ -52,4 +52,22 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Chamadas HTTP para a API
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+
+// Imagens
+    implementation("io.coil-kt:coil-compose:2.7.0")
+
+// Navegação e ViewModel
+    implementation("androidx.navigation:navigation-compose:2.8.9")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+
+// Sessão do usuário
+    implementation("androidx.datastore:datastore-preferences:1.1.2")
+
+// Ícones
+    implementation("androidx.compose.material:material-icons-extended")
 }
