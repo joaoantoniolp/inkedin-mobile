@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.inkedin.app.network.RetrofitClient
+import com.inkedin.app.ui.screens.LoginScreen
 import com.inkedin.app.ui.theme.InkedInTheme
 
 class MainActivity : ComponentActivity() {
@@ -22,12 +23,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             InkedInTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                LoginScreen(
+                    onLoginSucesso = { usuario ->
+                        Log.d("InkedIn", "Logou: ${usuario.nome} (${usuario.tipo})")
+                    },
+                    onIrParaCadastro = { Log.d("InkedIn", "Ir para cadastro") },
+                )
             }
         }
     }
