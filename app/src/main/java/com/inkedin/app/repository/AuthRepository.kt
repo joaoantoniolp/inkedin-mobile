@@ -26,12 +26,11 @@ class AuthRepository(private val session: SessionManager) {
 
     suspend fun cadastrar(
         nome: String, email: String, senha: String, tipo: String
-    ): Result<Usuario> {
+    ): Result<Unit> {
         return try {
             val resp = RetrofitClient.api.cadastro(CadastroRequest(nome, email, senha, tipo))
             if (resp.isSuccessful && resp.body()?.sucesso == true) {
-                // Igual ao site: depois de cadastrar, já faz o login
-                login(email, senha)
+                Result.success(Unit)
             } else {
                 // Em erro (400/500) o corpo vem em errorBody, não em body
                 val erro = runCatching {

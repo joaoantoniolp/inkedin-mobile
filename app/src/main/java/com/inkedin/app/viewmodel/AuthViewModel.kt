@@ -35,6 +35,27 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             carregando = false
         }
     }
+    fun cadastrar(
+        nome: String, email: String, senha: String, tipo: String,
+        onSucesso: () -> Unit,
+    ) {
+        if (nome.isBlank() || email.isBlank() || senha.isBlank()) {
+            erro = "Preencha todos os campos."
+            return
+        }
+        if (senha.length < 6) {
+            erro = "A senha deve ter pelo menos 6 caracteres."
+            return
+        }
+        viewModelScope.launch {
+            carregando = true
+            erro = null
+            repo.cadastrar(nome.trim(), email.trim(), senha, tipo)
+                .onSuccess { onSucesso() }
+                .onFailure { erro = it.message }
+            carregando = false
+        }
+    }
 
     fun limparErro() { erro = null }
 }
