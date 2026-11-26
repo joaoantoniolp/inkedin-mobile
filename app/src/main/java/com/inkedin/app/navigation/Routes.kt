@@ -5,4 +5,8 @@ object Routes {
     const val CADASTRO = "cadastro"
     const val DASHBOARD_CLIENTE = "dashboard_cliente"
     const val DASHBOARD_TATUADOR = "dashboard_tatuador"
+
+    const val BUSCA = "busca"
+
+    const val PERFIL = "perfil"
 }

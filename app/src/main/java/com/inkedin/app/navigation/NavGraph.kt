@@ -3,10 +3,13 @@ package com.inkedin.app.navigation
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.inkedin.app.model.Usuario
+import com.inkedin.app.ui.screens.BuscaScreen
 import com.inkedin.app.ui.screens.CadastroScreen
 import com.inkedin.app.ui.screens.LoginScreen
 import com.inkedin.app.ui.screens.TelaTemporaria
@@ -19,7 +22,7 @@ fun NavGraph() {
     // remove Login/Cadastro da pilha, para o botão voltar não retornar a eles
     val irParaPainel: (Usuario) -> Unit = { usuario ->
         val destino = if (usuario.tipo == "tatuador") Routes.DASHBOARD_TATUADOR
-        else Routes.DASHBOARD_CLIENTE
+        else Routes.BUSCA
         navController.navigate(destino) {
             popUpTo(Routes.LOGIN) { inclusive = true }
         }
@@ -57,5 +60,19 @@ fun NavGraph() {
         // Telas provisórias, que vamos substituir pelas reais
         composable(Routes.DASHBOARD_CLIENTE) { TelaTemporaria("Painel do cliente") }
         composable(Routes.DASHBOARD_TATUADOR) { TelaTemporaria("Painel do tatuador") }
+
+        composable(Routes.BUSCA) {
+            BuscaScreen(
+                onTatuadorClick = { id -> navController.navigate("${Routes.PERFIL}/$id") },
+            )
+        }
+
+        composable(
+            route = "${Routes.PERFIL}/{id}",
+            arguments = listOf(navArgument("id") { type = NavType.IntType }),
+        ) { entry ->
+            val id = entry.arguments?.getInt("id")
+            TelaTemporaria("Perfil do tatuador #$id")
+        }
     }
 }
