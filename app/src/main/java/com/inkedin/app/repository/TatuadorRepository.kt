@@ -1,7 +1,9 @@
 package com.inkedin.app.repository
 
+import com.inkedin.app.model.FavoritoRequest
 import com.inkedin.app.model.Tatuador
 import com.inkedin.app.network.RetrofitClient
+import retrofit2.HttpException
 
 class TatuadorRepository {
 
@@ -15,6 +17,44 @@ class TatuadorRepository {
             )
             if (r.success) Result.success(r.data.orEmpty())
             else Result.failure(Exception(r.message ?: "Erro ao buscar tatuadores."))
+        } catch (e: Exception) {
+            Result.failure(Exception("Não foi possível conectar ao servidor."))
+        }
+    }
+
+    suspend fun getTatuador(id: Int): Result<Tatuador> {
+        return try {
+            val r = RetrofitClient.api.getTatuador(id)
+            val tatuador = r.data
+            if (r.success && tatuador != null) Result.success(tatuador)
+            else Result.failure(Exception(r.message ?: "Tatuador não encontrado."))
+        } catch (e: HttpException) {
+            // Quando a API responde 404, o Retrofit lança HttpException
+            Result.failure(
+                Exception(if (e.code() == 404) "Tatuador não encontrado." else "Erro no servidor.")
+            )
+        } catch (e: Exception) {
+            Result.failure(Exception("Não foi possível conectar ao servidor."))
+        }
+    }
+
+    suspend fun checarFavorito(clienteId: Int, tatuadorId: Int): Boolean {
+        return try {
+            RetrofitClient.api.checarFavorito(clienteId, tatuadorId).favoritado
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun definirFavorito(
+        clienteId: Int, tatuadorId: Int, favoritar: Boolean
+    ): Result<Unit> {
+        return try {
+            val body = FavoritoRequest(clienteId, tatuadorId)
+            val r = if (favoritar) RetrofitClient.api.favoritar(body)
+            else RetrofitClient.api.desfavoritar(body)
+            if (r.success) Result.success(Unit)
+            else Result.failure(Exception(r.message ?: "Erro ao atualizar favorito."))
         } catch (e: Exception) {
             Result.failure(Exception("Não foi possível conectar ao servidor."))
         }

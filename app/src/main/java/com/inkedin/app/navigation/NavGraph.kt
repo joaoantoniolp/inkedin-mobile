@@ -12,6 +12,7 @@ import com.inkedin.app.model.Usuario
 import com.inkedin.app.ui.screens.BuscaScreen
 import com.inkedin.app.ui.screens.CadastroScreen
 import com.inkedin.app.ui.screens.LoginScreen
+import com.inkedin.app.ui.screens.PerfilScreen
 import com.inkedin.app.ui.screens.TelaTemporaria
 
 @Composable
@@ -71,8 +72,11 @@ fun NavGraph() {
             route = "${Routes.PERFIL}/{id}",
             arguments = listOf(navArgument("id") { type = NavType.IntType }),
         ) { entry ->
-            val id = entry.arguments?.getInt("id")
-            TelaTemporaria("Perfil do tatuador #$id")
+            val id = entry.arguments?.getInt("id") ?: return@composable
+            PerfilScreen(
+                tatuadorId = id,
+                onVoltar = { navController.popBackStack() },
+            )
         }
     }
 }

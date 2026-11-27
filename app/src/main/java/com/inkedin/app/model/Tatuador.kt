@@ -6,6 +6,7 @@ data class Tatuador(
     val id: Int,
     val nome: String,
     val email: String? = null,
+    val telefone: String? = null,
     val bio: String? = null,
     val estudio: String? = null,
     val cidade: String? = null,
