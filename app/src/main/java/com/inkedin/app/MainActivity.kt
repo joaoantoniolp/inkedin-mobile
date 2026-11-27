@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.inkedin.app.navigation.NavGraph
 import com.inkedin.app.network.RetrofitClient
 import com.inkedin.app.ui.screens.LoginScreen
 import com.inkedin.app.ui.theme.InkedInTheme
@@ -23,12 +24,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             InkedInTheme {
-                LoginScreen(
-                    onLoginSucesso = { usuario ->
-                        Log.d("InkedIn", "Logou: ${usuario.nome} (${usuario.tipo})")
-                    },
-                    onIrParaCadastro = { Log.d("InkedIn", "Ir para cadastro") },
-                )
+                NavGraph()
             }
         }
     }

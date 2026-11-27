@@ -23,12 +23,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.inkedin.app.model.Usuario
+import com.inkedin.app.ui.theme.InkSuccess
 import com.inkedin.app.viewmodel.AuthViewModel
 
 @Composable
 fun LoginScreen(
     onLoginSucesso: (Usuario) -> Unit,
     onIrParaCadastro: () -> Unit,
+    mensagemSucesso: String? = null,
     viewModel: AuthViewModel = viewModel(),
 ) {
     var email by remember { mutableStateOf("") }
@@ -108,6 +110,13 @@ fun LoginScreen(
             colors = campoCores,
             modifier = Modifier.fillMaxWidth(),
         )
+
+        if (viewModel.erro == null) {
+            mensagemSucesso?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(it, color = InkSuccess, fontSize = 13.sp)
+            }
+        }
 
         viewModel.erro?.let {
             Spacer(Modifier.height(12.dp))
