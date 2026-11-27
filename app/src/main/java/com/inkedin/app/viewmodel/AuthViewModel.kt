@@ -9,11 +9,17 @@ import androidx.lifecycle.viewModelScope
 import com.inkedin.app.model.Usuario
 import com.inkedin.app.repository.AuthRepository
 import com.inkedin.app.repository.SessionManager
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
-    private val repo = AuthRepository(SessionManager(app))
+    private val session = SessionManager(app)
+    private val repo = AuthRepository(session)
+
+    // Usuário logado (null = ninguém logado)
+    val usuario = session.usuario.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // Estado que a tela observa
     var carregando by mutableStateOf(false)
@@ -58,4 +64,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun limparErro() { erro = null }
+
+    fun sair(onConcluido: () -> Unit) {
+        viewModelScope.launch {
+            repo.logout()
+            onConcluido()
+        }
+    }
 }
