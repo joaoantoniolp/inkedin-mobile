@@ -1,5 +1,6 @@
 package com.inkedin.app.model
 
+import com.google.gson.annotations.SerializedName
 data class ApiResponse<T>(
     val success: Boolean,
     val data: T? = null,
@@ -31,4 +32,20 @@ data class CadastroResponse(
 data class FavoritoRequest(
     @com.google.gson.annotations.SerializedName("cliente_id") val clienteId: Int,
     @com.google.gson.annotations.SerializedName("tatuador_id") val tatuadorId: Int,
+)
+
+data class PerfilRequest(
+    val bio: String,
+    val estudio: String,
+    val cidade: String,
+    val estado: String,
+    @SerializedName("valor_minimo") val valorMinimo: Double,
+    @SerializedName("valor_maximo") val valorMaximo: Double,
+    val instagram: String,
+    val telefone: String,
+    val estilos: List<String>,
+)
+
+data class FotoPerfilData(
+    @SerializedName("foto_perfil") val fotoPerfil: String,
 )
