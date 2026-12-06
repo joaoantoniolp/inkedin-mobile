@@ -1,6 +1,24 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// URL base da API por build type.
+// Ordem de prioridade: propriedade Gradle (-P ou gradle.properties do usuário),
+// depois local.properties (não versionado), depois o valor padrão.
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+fun apiUrl(buildType: String, padrao: String): String {
+    val chave = "inkedin.apiUrl.$buildType"
+    val url = providers.gradleProperty(chave).orNull
+        ?: localProps.getProperty(chave)
+        ?: padrao
+    return if (url.endsWith("/")) url else "$url/"
 }
 
 android {
@@ -20,7 +38,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            // localhost + "adb reverse tcp:3000 tcp:3000" (veja o README).
+            // Alternativa sem túnel: http://10.0.2.2:3000/ (o computador, visto do emulador)
+            buildConfigField("String", "BASE_URL", "\"${apiUrl("debug", "http://localhost:3000/")}\"")
+        }
         release {
+            // Ainda não há API de produção: defina inkedin.apiUrl.release quando houver
+            buildConfigField("String", "BASE_URL", "\"${apiUrl("release", "http://localhost:3000/")}\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -33,6 +58,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

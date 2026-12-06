@@ -237,6 +237,14 @@ http://localhost:3000/
 
 Com o túnel do passo 4, o `localhost` do emulador chega ao backend do seu computador. A alternativa seria `http://10.0.2.2:3000/`, o endereço padrão do emulador para o computador, mas na nossa máquina de desenvolvimento ela dava timeout, por isso usamos o túnel.
 
+Esse é o valor padrão do build **debug**, definido como `BuildConfig.BASE_URL` em `app/build.gradle.kts`. Para usar outro endereço (o `10.0.2.2` sem túnel, ou o IP da sua máquina na rede Wi-Fi para testar num celular físico), adicione ao seu `local.properties`, que não vai para o Git:
+
+```properties
+inkedin.apiUrl.debug=http://10.0.2.2:3000/
+```
+
+Depois faça um **Gradle Sync**. O build **release** usa a chave `inkedin.apiUrl.release` da mesma forma. Também dá para passar o valor na linha de comando, por exemplo `./gradlew assembleDebug -Pinkedin.apiUrl.debug=http://192.168.0.10:3000/`.
+
 > O tráfego HTTP em texto puro (`usesCleartextTraffic`) está liberado **apenas para desenvolvimento**. Em produção a API usará HTTPS e essa permissão será removida.
 
 ---
