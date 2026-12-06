@@ -1,6 +1,8 @@
 package com.inkedin.app.repository
 
+import com.inkedin.app.model.AvaliacaoRequest
 import com.inkedin.app.model.FavoritoRequest
+import com.inkedin.app.model.MinhaAvaliacao
 import com.inkedin.app.model.Tatuador
 import com.inkedin.app.network.RetrofitClient
 import retrofit2.HttpException
@@ -57,6 +59,36 @@ class TatuadorRepository {
             else Result.failure(Exception(r.message ?: "Erro ao atualizar favorito."))
         } catch (e: Exception) {
             Result.failure(Exception("Não foi possível conectar ao servidor."))
+        }
+    }
+
+    suspend fun avaliar(
+        clienteId: Int, tatuadorId: Int, nota: Int, comentario: String
+    ): Result<Unit> {
+        return try {
+            val r = RetrofitClient.api.avaliar(
+                AvaliacaoRequest(
+                    clienteId,
+                    tatuadorId,
+                    nota,
+                    comentario
+                )
+            )
+            if (r.success) Result.success(Unit)
+            else Result.failure(Exception(r.message ?: "Erro ao enviar a avaliação."))
+        } catch (e: HttpException) {
+            Result.failure(Exception("O servidor recusou a avaliação (código ${e.code()})."))
+        } catch (e: Exception) {
+            Result.failure(Exception("Não foi possível conectar ao servidor."))
+        }
+    }
+
+    // null = o cliente ainda não avaliou este tatuador
+    suspend fun minhaAvaliacao(clienteId: Int, tatuadorId: Int): MinhaAvaliacao? {
+        return try {
+            RetrofitClient.api.minhaAvaliacao(clienteId, tatuadorId).data
+        } catch (e: Exception) {
+            null
         }
     }
 }
