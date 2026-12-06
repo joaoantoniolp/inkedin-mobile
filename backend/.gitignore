@@ -1,0 +1,4 @@
+node_modules/
+# Banco de trabalho: criado a partir de seed/database.db no primeiro start
+/database.db
+/database.db-journal
