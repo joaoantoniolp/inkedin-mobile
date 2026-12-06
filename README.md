@@ -220,30 +220,33 @@ Todas as respostas seguem o formato `{ "success": true, "data": ... }`, exceto `
    npm start
    ```
    Ele deve responder em `http://localhost:3000`.
-4. Conecte o emulador ao backend com o túnel do `adb`:
-   ```powershell
-   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:3000 tcp:3000
-   ```
-   **Repita este comando sempre que o emulador for reiniciado.** Se o app voltar a mostrar erro de conexão, este é o primeiro ponto a conferir.
-5. Rode o app pelo botão **Run** do Android Studio.
+4. Rode o app no emulador pelo botão **Run** do Android Studio. Não precisa configurar nada: o build debug já aponta para o seu computador.
 
 ### Endereço da API
 
-Em desenvolvimento, a URL base do app é:
+No emulador, `localhost` aponta para o próprio emulador, e não para o seu computador. Por isso a URL base padrão do build **debug** é:
 
 ```
-http://localhost:3000/
+http://10.0.2.2:3000/
 ```
 
-Com o túnel do passo 4, o `localhost` do emulador chega ao backend do seu computador. A alternativa seria `http://10.0.2.2:3000/`, o endereço padrão do emulador para o computador, mas na nossa máquina de desenvolvimento ela dava timeout, por isso usamos o túnel.
+`10.0.2.2` é o endereço que todo emulador Android usa para chegar ao computador onde ele roda, então funciona em qualquer máquina sem configuração extra. O valor fica em `BuildConfig.BASE_URL`, definido em `app/build.gradle.kts`.
 
-Esse é o valor padrão do build **debug**, definido como `BuildConfig.BASE_URL` em `app/build.gradle.kts`. Para usar outro endereço (o `10.0.2.2` sem túnel, ou o IP da sua máquina na rede Wi-Fi para testar num celular físico), adicione ao seu `local.properties`, que não vai para o Git:
+Para usar outro endereço, adicione a chave ao seu `local.properties` (que não vai para o Git) e faça um **Gradle Sync**:
 
 ```properties
-inkedin.apiUrl.debug=http://10.0.2.2:3000/
+# Celular físico na mesma rede Wi-Fi: use o IP do seu computador
+inkedin.apiUrl.debug=http://192.168.0.10:3000/
 ```
 
-Depois faça um **Gradle Sync**. O build **release** usa a chave `inkedin.apiUrl.release` da mesma forma. Também dá para passar o valor na linha de comando, por exemplo `./gradlew assembleDebug -Pinkedin.apiUrl.debug=http://192.168.0.10:3000/`.
+Também dá para passar na linha de comando: `./gradlew assembleDebug -Pinkedin.apiUrl.debug=http://192.168.0.10:3000/`. O build **release** usa a chave `inkedin.apiUrl.release` da mesma forma.
+
+**Se o app der timeout ou erro de conexão no emulador:**
+
+- Confira se o backend está de pé abrindo `http://localhost:3000` no navegador do computador.
+- O Firewall do Windows pode bloquear o Node na primeira execução. Permita o acesso quando ele perguntar.
+- Se o backend escuta só em `localhost`, o Node 17+ pode usar apenas IPv6 (`::1`), e o `10.0.2.2` chega por IPv4. Faça o servidor escutar em `0.0.0.0` (por exemplo `app.listen(3000, "0.0.0.0")`).
+- Plano B, o túnel do `adb`: rode `adb reverse tcp:3000 tcp:3000` (repita sempre que o emulador reiniciar) e coloque `inkedin.apiUrl.debug=http://localhost:3000/` no `local.properties`.
 
 > O tráfego HTTP em texto puro (`usesCleartextTraffic`) está liberado **apenas para desenvolvimento**. Em produção a API usará HTTPS e essa permissão será removida.
 

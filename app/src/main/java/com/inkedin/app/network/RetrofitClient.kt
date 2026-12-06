@@ -8,7 +8,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
 
-    // Definida por build type em app/build.gradle.kts (debug = http://localhost:3000/).
+    // Definida por build type em app/build.gradle.kts (debug = http://10.0.2.2:3000/).
     // Para usar outro endereço, defina inkedin.apiUrl.debug no local.properties.
     private const val BASE_URL = BuildConfig.BASE_URL
 

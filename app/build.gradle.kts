@@ -39,13 +39,12 @@ android {
 
     buildTypes {
         debug {
-            // localhost + "adb reverse tcp:3000 tcp:3000" (veja o README).
-            // Alternativa sem túnel: http://10.0.2.2:3000/ (o computador, visto do emulador)
-            buildConfigField("String", "BASE_URL", "\"${apiUrl("debug", "http://localhost:3000/")}\"")
+            // 10.0.2.2 = o seu computador, visto de dentro do emulador
+            buildConfigField("String", "BASE_URL", "\"${apiUrl("debug", "http://10.0.2.2:3000/")}\"")
         }
         release {
             // Ainda não há API de produção: defina inkedin.apiUrl.release quando houver
-            buildConfigField("String", "BASE_URL", "\"${apiUrl("release", "http://localhost:3000/")}\"")
+            buildConfigField("String", "BASE_URL", "\"${apiUrl("release", "http://10.0.2.2:3000/")}\"")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
