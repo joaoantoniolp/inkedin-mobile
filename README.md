@@ -2,7 +2,7 @@
 
 Aplicativo Android nativo do **InkedIn**, uma plataforma que conecta pessoas que querem fazer uma tatuagem a tatuadores profissionais. O cliente busca por estilo, cidade, faixa de preço e avaliação; o tatuador mostra seu portfólio e recebe contatos.
 
-> **Status:** em desenvolvimento. Este repositório contém a versão mobile. A API e a versão web ficam no projeto InkedIn Web (repositório separado).
+> **Status:** em desenvolvimento. O app já tem login e cadastro, busca com filtros, perfil do tatuador, favoritos, avaliações e painel do tatuador (perfil, foto e portfólio). Falta a etapa de segurança e a preparação para produção. O backend (Node.js + Express) fica na pasta `backend/` deste repositório.
 
 ---
 
@@ -39,19 +39,20 @@ O InkedIn nasceu como Projeto Integrador do curso de Análise e Desenvolvimento 
 ## Funcionalidades
 
 **Cliente**
-- Cadastro e login
+- Cadastro e login, com sessão salva (o app abre direto na tela certa)
 - Busca de tatuadores com filtros combinados (estilo, cidade, estado, preço máximo, avaliação mínima)
 - Visualização de perfil com portfólio e avaliações
-- Favoritar e desfavoritar tatuadores
-- Avaliar tatuadores (nota de 1 a 5 e comentário)
+- Favoritar e desfavoritar tatuadores, com lista na aba Favoritos
 - Contato via Instagram e WhatsApp
+- Avaliar tatuadores (nota de 1 a 5 e comentário), com possibilidade de editar a própria avaliação
 
 **Tatuador**
 - Cadastro como tatuador
-- Edição do perfil profissional (bio, estúdio, cidade, estado, preços, Instagram)
+- Edição do perfil profissional (bio, estúdio, cidade, estado, preços, Instagram e WhatsApp)
 - Escolha dos estilos que trabalha
 - Upload de foto de perfil
 - Publicação e exclusão de fotos no portfólio
+- Link para ver o próprio perfil público
 
 ---
 
@@ -92,13 +93,13 @@ O InkedIn nasceu como Projeto Integrador do curso de Análise e Desenvolvimento 
 |--------|-----------|----------------|
 | Linguagem | Kotlin | Linguagem oficial do Android |
 | Interface | Jetpack Compose + Material 3 | UI declarativa, com tema escuro próprio |
-| Navegação | Navigation Compose | Rotas entre telas |
-| Rede | Retrofit + OkHttp + Gson | Chamadas HTTP e conversão de JSON |
+| Navegação | Navigation Compose | Rotas entre telas e barra inferior |
+| Rede | Retrofit + OkHttp + Gson | Chamadas HTTP, envio de imagens e conversão de JSON |
 | Imagens | Coil | Carregamento de fotos de perfil e portfólio |
-| Estado | ViewModel + StateFlow | Estado de cada tela sobrevivendo a rotações |
+| Estado | ViewModel + Compose State | Estado de cada tela sobrevivendo a rotações |
 | Sessão | DataStore Preferences | Guarda o usuário logado (equivale ao localStorage da versão web) |
 
-**Backend (projeto separado):** Node.js + Express, banco SQLite em desenvolvimento, com migração planejada para PostgreSQL.
+**Backend (pasta `backend/`):** Node.js + Express, banco SQLite em desenvolvimento, com migração planejada para PostgreSQL. Senhas protegidas com bcryptjs.
 
 ---
 
@@ -122,16 +123,24 @@ Esse fluxo espelha o que já existe na versão web (página -> `fetch` -> rota E
 ## Estrutura de pastas
 
 ```
-app/src/main/java/com/inkedin/app/
-├── model/          # data classes que representam o JSON da API
-├── network/        # ApiService e RetrofitClient
-├── repository/     # acesso à API por domínio
-├── viewmodel/      # estado e lógica de cada tela
-├── navigation/     # rotas e NavGraph
-└── ui/
-    ├── screens/    # uma tela Compose por arquivo
-    ├── components/ # componentes reutilizáveis (cards, chips, estrelas)
-    └── theme/      # cores, tipografia e tema
+inkedin-mobile/
+├── app/                      # aplicativo Android (Kotlin)
+│   └── src/main/java/com/inkedin/app/
+│       ├── model/            # data classes que representam o JSON da API
+│       ├── network/          # ApiService e RetrofitClient
+│       ├── repository/       # acesso à API por domínio e sessão do usuário
+│       ├── viewmodel/        # estado e lógica de cada tela
+│       ├── navigation/       # rotas e NavGraph
+│       └── ui/
+│           ├── screens/      # uma tela Compose por arquivo
+│           ├── components/   # componentes reutilizáveis (cards, chips, estrelas, barra inferior)
+│           └── theme/        # cores, tipografia e tema
+└── backend/                  # API Node.js + Express
+    ├── server.js             # entrada, login e cadastro
+    ├── db.js                 # conexão e criação das tabelas (SQLite)
+    ├── routes/               # tatuadores, portfólio, favoritos e avaliações
+    ├── utils/                # funções de apoio (hash de senha)
+    └── uploads/              # fotos enviadas (não vai para o Git)
 ```
 
 ---
@@ -140,13 +149,15 @@ app/src/main/java/com/inkedin/app/
 
 | Tela | Acesso |
 |------|--------|
-| Home | Público |
 | Login | Público |
 | Cadastro | Público |
-| Busca de tatuadores | Público |
-| Perfil do tatuador | Público |
-| Dashboard do cliente (favoritos) | Cliente |
-| Dashboard do tatuador (perfil e portfólio) | Tatuador |
+| Busca de tatuadores | Cliente e tatuador |
+| Perfil do tatuador | Cliente e tatuador |
+| Favoritos | Cliente |
+| Painel do tatuador (perfil e portfólio) | Tatuador |
+| Conta (dados e sair) | Cliente e tatuador |
+
+A barra de navegação inferior mostra **Buscar, Favoritos e Conta** para clientes e **Painel, Buscar e Conta** para tatuadores.
 
 **Identidade visual:** tema escuro com destaque dourado.
 
@@ -163,7 +174,7 @@ app/src/main/java/com/inkedin/app/
 
 ## Integração com a API
 
-O app consome a mesma API da versão web.
+O app consome a API da pasta `backend/` deste repositório.
 
 | Método | Endpoint | Tela |
 |--------|----------|------|
@@ -171,16 +182,18 @@ O app consome a mesma API da versão web.
 | POST | `/cadastro` | Cadastro |
 | GET | `/api/tatuadores` | Busca (aceita `estilo`, `cidade`, `estado`, `preco_max`, `avaliacao_min`, `nome`) |
 | GET | `/api/tatuadores/:id` | Perfil do tatuador |
-| GET | `/api/tatuadores/usuario/:usuario_id` | Dashboard do tatuador |
+| GET | `/api/tatuadores/usuario/:usuario_id` | Painel do tatuador |
 | PUT | `/api/tatuadores/usuario/:usuario_id` | Edição de perfil |
-| GET | `/api/favoritos/:cliente_id` | Dashboard do cliente |
+| GET | `/api/favoritos/:cliente_id` | Favoritos |
+| GET | `/api/favoritos/check/:cliente_id/:tatuador_id` | Perfil (estado do coração) |
 | POST / DELETE | `/api/favoritos` | Favoritar / desfavoritar |
 | POST | `/api/portfolio` | Upload de foto do portfólio |
 | POST | `/api/portfolio/foto-perfil` | Upload de foto de perfil |
 | DELETE | `/api/portfolio/:id` | Excluir foto do portfólio |
 | POST | `/api/avaliacoes` | Avaliar tatuador |
+| GET | `/api/avaliacoes/minha/:cliente_id/:tatuador_id` | Avaliação já feita pelo cliente |
 
-Todas as respostas seguem o formato `{ "success": true, "data": ... }`.
+Todas as respostas seguem o formato `{ "success": true, "data": ... }`, exceto `/login` e `/cadastro`, que usam `sucesso`.
 
 ---
 
@@ -191,7 +204,7 @@ Todas as respostas seguem o formato `{ "success": true, "data": ... }`.
 - Android Studio atualizado
 - JDK 17 (já incluído no Android Studio)
 - Emulador Android (API 26 ou superior) ou um celular com depuração USB
-- Backend do InkedIn rodando na sua máquina
+- Node.js 20 ou superior (para o backend)
 
 ### Passo a passo
 
@@ -200,23 +213,29 @@ Todas as respostas seguem o formato `{ "success": true, "data": ... }`.
    git clone https://github.com/joaoantoniolp/inkedin-mobile.git
    ```
 2. Aguarde o **Gradle Sync** terminar.
-3. Suba o backend (no projeto web):
+3. Suba o backend (na pasta `backend/` deste repositório):
    ```bash
    cd backend
-   node server.js
+   npm install        # só na primeira vez
+   npm start
    ```
    Ele deve responder em `http://localhost:3000`.
-4. Rode o app pelo botão **Run** do Android Studio.
+4. Conecte o emulador ao backend com o túnel do `adb`:
+   ```powershell
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:3000 tcp:3000
+   ```
+   **Repita este comando sempre que o emulador for reiniciado.** Se o app voltar a mostrar erro de conexão, este é o primeiro ponto a conferir.
+5. Rode o app pelo botão **Run** do Android Studio.
 
 ### Endereço da API
 
-No emulador, `localhost` aponta para o próprio emulador, e não para o seu computador. Por isso a URL base em desenvolvimento é:
+Em desenvolvimento, a URL base do app é:
 
 ```
-http://10.0.2.2:3000/
+http://localhost:3000/
 ```
 
-Em um celular físico, use o IP da sua máquina na rede Wi-Fi (por exemplo `http://192.168.0.10:3000/`) e deixe celular e computador na mesma rede.
+Com o túnel do passo 4, o `localhost` do emulador chega ao backend do seu computador. A alternativa seria `http://10.0.2.2:3000/`, o endereço padrão do emulador para o computador, mas na nossa máquina de desenvolvimento ela dava timeout, por isso usamos o túnel.
 
 > O tráfego HTTP em texto puro (`usesCleartextTraffic`) está liberado **apenas para desenvolvimento**. Em produção a API usará HTTPS e essa permissão será removida.
 
@@ -254,6 +273,9 @@ Pontos que ainda precisam ser resolvidos **antes de qualquer lançamento real**.
 - [ ] Variáveis de ambiente (`.env`) em vez de valores fixos no código
 - [ ] HTTPS obrigatório e remoção de `usesCleartextTraffic`
 - [ ] Validação de entradas no servidor
+- [ ] Rotas de perfil e portfólio validando o dono (hoje confiam no `usuario_id` enviado pelo app)
+- [ ] `/login` sem devolver a senha na resposta (hoje a API retorna o registro completo do usuário)
+- [ ] Remover o log de requisições em builds de produção (`HttpLoggingInterceptor`)
 - [ ] Política de privacidade e termos de uso (LGPD)
 
 Nenhuma credencial ou chave deve ser commitada neste repositório.
@@ -264,19 +286,21 @@ Nenhuma credencial ou chave deve ser commitada neste repositório.
 
 **Fase 1: base do app**
 - [x] Projeto Android criado
-- [ ] Dependências configuradas
-- [ ] Tema escuro (cores e tipografia)
-- [ ] Navegação entre telas
+- [x] Dependências configuradas
+- [x] Tema escuro (cores e tipografia)
+- [x] Navegação entre telas
 
 **Fase 2: telas principais**
-- [ ] Login e cadastro
-- [ ] Busca com filtros
-- [ ] Perfil do tatuador
-- [ ] Favoritos
+- [x] Login e cadastro
+- [x] Busca com filtros
+- [x] Perfil do tatuador
+- [x] Favoritos
+- [x] Login automático ao abrir o app
+- [x] Avaliar tatuadores (nota e comentário)
 
 **Fase 3: área do tatuador**
-- [ ] Edição de perfil
-- [ ] Upload de foto de perfil e portfólio
+- [x] Edição de perfil (bio, estúdio, localização, preços, Instagram e WhatsApp)
+- [x] Upload de foto de perfil e portfólio
 
 **Fase 4: produto real**
 - [ ] Segurança (hash de senha e JWT)

@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +55,7 @@ fun PerfilScreen(
 
     var aba by remember { mutableIntStateOf(0) }
     var fotoAberta by remember { mutableStateOf<PortfolioItem?>(null) }
+    var mostrarAvaliar by remember { mutableStateOf(false) }
 
     val tatuador = viewModel.tatuador
     val ehCliente = viewModel.usuario?.tipo == "cliente"
@@ -120,11 +122,27 @@ fun PerfilScreen(
                 aba = aba,
                 onAba = { aba = it },
                 onFoto = { fotoAberta = it },
+                podeAvaliar = ehCliente,
+                jaAvaliou = viewModel.minhaAvaliacao != null,
+                onAvaliar = { viewModel.limparErroAvaliacao(); mostrarAvaliar = true },
             )
         }
     }
 
     fotoAberta?.let { Lightbox(item = it, onFechar = { fotoAberta = null }) }
+
+    if (mostrarAvaliar) {
+        AvaliarDialog(
+            notaInicial = viewModel.minhaAvaliacao?.nota ?: 0,
+            comentarioInicial = viewModel.minhaAvaliacao?.comentario.orEmpty(),
+            enviando = viewModel.enviandoAvaliacao,
+            erro = viewModel.erroAvaliacao,
+            onEnviar = { nota, comentario ->
+                viewModel.avaliar(nota, comentario) { mostrarAvaliar = false }
+            },
+            onFechar = { mostrarAvaliar = false },
+        )
+    }
 }
 
 // ---------- Conteúdo principal ----------
@@ -135,6 +153,9 @@ private fun PerfilConteudo(
     aba: Int,
     onAba: (Int) -> Unit,
     onFoto: (PortfolioItem) -> Unit,
+    podeAvaliar: Boolean,
+    jaAvaliou: Boolean,
+    onAvaliar: () -> Unit,
 ) {
     val portfolio = tatuador.portfolio.orEmpty()
     val avaliacoes = tatuador.avaliacoes.orEmpty()
@@ -155,7 +176,7 @@ private fun PerfilConteudo(
         item(span = { GridItemSpan(maxLineSpan) }) {
             TabRow(
                 selectedTabIndex = aba,
-                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.primary,
             ) {
                 Tab(
@@ -195,6 +216,20 @@ private fun PerfilConteudo(
                 }
             }
         } else {
+            if (podeAvaliar) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Button(
+                        onClick = onAvaliar,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Text(
+                            if (jaAvaliou) "★ Editar minha avaliação" else "★ Avaliar este tatuador",
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
             if (avaliacoes.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Vazio("⭐", "Nenhuma avaliação ainda.")
@@ -373,6 +408,60 @@ private fun Vazio(emoji: String, texto: String) {
         Text(emoji, fontSize = 32.sp)
         Text(texto, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+// ---------- Avaliar tatuador ----------
+
+@Composable
+private fun AvaliarDialog(
+    notaInicial: Int,
+    comentarioInicial: String,
+    enviando: Boolean,
+    erro: String?,
+    onEnviar: (Int, String) -> Unit,
+    onFechar: () -> Unit,
+) {
+    var nota by remember { mutableIntStateOf(notaInicial) }
+    var comentario by remember { mutableStateOf(comentarioInicial) }
+
+    AlertDialog(
+        onDismissRequest = { if (!enviando) onFechar() },
+        title = { Text("Avaliar tatuador") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row {
+                    (1..5).forEach { n ->
+                        Text(
+                            "★",
+                            fontSize = 36.sp,
+                            color = if (n <= nota) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.clickable { nota = n }.padding(4.dp),
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = comentario,
+                    onValueChange = { comentario = it.take(300) },
+                    label = { Text("Comentário (opcional)") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (erro != null) {
+                    Text(erro, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onEnviar(nota, comentario) }, enabled = !enviando) {
+                if (enviando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text("Enviar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onFechar, enabled = !enviando) { Text("Cancelar") }
+        },
+    )
 }
 
 // ---------- Foto ampliada ----------

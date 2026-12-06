@@ -1,17 +1,20 @@
 package com.inkedin.app.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
@@ -25,6 +28,7 @@ import com.inkedin.app.repository.SessionManager
 import com.inkedin.app.ui.components.AbaItem
 import com.inkedin.app.ui.components.BottomNavBar
 import com.inkedin.app.ui.screens.*
+import kotlinx.coroutines.flow.first
 
 private val abasCliente = listOf(
     AbaItem(Routes.BUSCA, "Buscar", Icons.Filled.Search),
@@ -41,11 +45,41 @@ private val abasTatuador = listOf(
 @Composable
 fun NavGraph() {
     val context = LocalContext.current
+    val session = remember { SessionManager(context) }
+
+    var sessaoLida by remember { mutableStateOf(false) }
+    var usuarioInicial by remember { mutableStateOf<Usuario?>(null) }
+
+    // Lê a sessão salva uma única vez, ao abrir o app
+    LaunchedEffect(Unit) {
+        usuarioInicial = session.usuario.first()
+        sessaoLida = true
+    }
+
+    if (sessaoLida) {
+        AppNavegacao(session = session, usuarioInicial = usuarioInicial)
+    } else {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center,
+        ) { CircularProgressIndicator() }
+    }
+}
+
+@Composable
+private fun AppNavegacao(session: SessionManager, usuarioInicial: Usuario?) {
     val navController = rememberNavController()
 
-    // Quem está logado define quais abas aparecem
-    val session = remember { SessionManager(context) }
-    val usuario by session.usuario.collectAsState(initial = null)
+    // Quem já estava logado começa direto no painel certo
+    val inicio = when (usuarioInicial?.tipo) {
+        "tatuador" -> Routes.DASHBOARD_TATUADOR
+        "cliente" -> Routes.BUSCA
+        else -> Routes.LOGIN
+    }
+
+    val usuario by session.usuario.collectAsState(initial = usuarioInicial)
     val ehTatuador = usuario?.tipo == "tatuador"
     val abas = if (ehTatuador) abasTatuador else abasCliente
     val raiz = if (ehTatuador) Routes.DASHBOARD_TATUADOR else Routes.BUSCA
@@ -80,7 +114,7 @@ fun NavGraph() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.LOGIN,
+            startDestination = inicio,
             modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
         ) {
 

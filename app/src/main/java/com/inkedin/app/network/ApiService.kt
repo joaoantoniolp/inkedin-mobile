@@ -71,4 +71,13 @@ interface ApiService {
 
     @DELETE("api/portfolio/{id}")
     suspend fun excluirFotoPortfolio(@Path("id") id: Int): SimpleResponse
+
+    @POST("api/avaliacoes")
+    suspend fun avaliar(@Body body: AvaliacaoRequest): AvaliacaoResponse
+
+    @GET("api/avaliacoes/minha/{clienteId}/{tatuadorId}")
+    suspend fun minhaAvaliacao(
+        @Path("clienteId") clienteId: Int,
+        @Path("tatuadorId") tatuadorId: Int,
+    ): ApiResponse<MinhaAvaliacao>
 }

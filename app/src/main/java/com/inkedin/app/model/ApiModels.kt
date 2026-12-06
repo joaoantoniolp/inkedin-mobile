@@ -49,3 +49,21 @@ data class PerfilRequest(
 data class FotoPerfilData(
     @SerializedName("foto_perfil") val fotoPerfil: String,
 )
+
+data class AvaliacaoRequest(
+    @SerializedName("cliente_id") val clienteId: Int,
+    @SerializedName("tatuador_id") val tatuadorId: Int,
+    val nota: Int,
+    val comentario: String,
+)
+
+data class AvaliacaoResponse(
+    val success: Boolean,
+    @SerializedName("avaliacao_media") val avaliacaoMedia: Double? = null,
+    val message: String? = null,
+)
+
+data class MinhaAvaliacao(
+    val nota: Int,
+    val comentario: String? = null,
+)
