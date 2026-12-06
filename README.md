@@ -99,7 +99,7 @@ O InkedIn nasceu como Projeto Integrador do curso de Análise e Desenvolvimento 
 | Estado | ViewModel + Compose State | Estado de cada tela sobrevivendo a rotações |
 | Sessão | DataStore Preferences | Guarda o usuário logado (equivale ao localStorage da versão web) |
 
-**Backend (pasta `backend/`):** Node.js + Express, banco SQLite em desenvolvimento, com migração planejada para PostgreSQL. Senhas protegidas com bcryptjs.
+**Backend (pasta `backend/`):** Node.js + Express, banco SQLite em desenvolvimento, com migração planejada para PostgreSQL. Detalhes em [`backend/README.md`](backend/README.md).
 
 ---
 
@@ -139,8 +139,8 @@ inkedin-mobile/
     ├── server.js             # entrada, login e cadastro
     ├── db.js                 # conexão e criação das tabelas (SQLite)
     ├── routes/               # tatuadores, portfólio, favoritos e avaliações
-    ├── utils/                # funções de apoio (hash de senha)
-    └── uploads/              # fotos enviadas (não vai para o Git)
+    ├── seed/database.db      # dados de demonstração (copiados para database.db no 1º start)
+    └── uploads/              # fotos enviadas
 ```
 
 ---
@@ -219,7 +219,7 @@ Todas as respostas seguem o formato `{ "success": true, "data": ... }`, exceto `
    npm install        # só na primeira vez
    npm start
    ```
-   Ele deve responder em `http://localhost:3000`.
+   Ele deve responder em `http://localhost:3000`. No primeiro start o banco é criado com dados de demonstração (login de teste: `cliente@test.com` / `123456`). Mais detalhes em [`backend/README.md`](backend/README.md).
 4. Conecte o emulador ao backend com o túnel do `adb`:
    ```powershell
    & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" reverse tcp:3000 tcp:3000
