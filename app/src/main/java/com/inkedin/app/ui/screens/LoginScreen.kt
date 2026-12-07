@@ -31,6 +31,7 @@ fun LoginScreen(
     onLoginSucesso: (Usuario) -> Unit,
     onIrParaCadastro: () -> Unit,
     onExplorarSemLogin: () -> Unit = {},
+    onEsqueciSenha: () -> Unit = {},
     mensagemSucesso: String? = null,
     mensagemAviso: String? = null,
     viewModel: AuthViewModel = viewModel(),
@@ -112,6 +113,13 @@ fun LoginScreen(
             colors = campoCores,
             modifier = Modifier.fillMaxWidth(),
         )
+
+        TextButton(
+            onClick = onEsqueciSenha,
+            modifier = Modifier.align(Alignment.End),
+        ) {
+            Text("Esqueci minha senha", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+        }
 
         if (viewModel.erro == null) {
             mensagemSucesso?.let {
