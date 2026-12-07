@@ -30,6 +30,7 @@ import com.inkedin.app.viewmodel.AuthViewModel
 fun LoginScreen(
     onLoginSucesso: (Usuario) -> Unit,
     onIrParaCadastro: () -> Unit,
+    onExplorarSemLogin: () -> Unit = {},
     mensagemSucesso: String? = null,
     mensagemAviso: String? = null,
     viewModel: AuthViewModel = viewModel(),
@@ -162,6 +163,14 @@ fun LoginScreen(
             TextButton(onClick = onIrParaCadastro) {
                 Text("Cadastre-se grátis", color = MaterialTheme.colorScheme.primary)
             }
+        }
+
+        // Login não é obrigatório: dá para buscar tatuadores e ver perfis sem conta
+        TextButton(
+            onClick = onExplorarSemLogin,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Explorar sem entrar", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
