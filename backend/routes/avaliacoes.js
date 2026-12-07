@@ -1,26 +1,25 @@
 // backend/routes/avaliacoes.js
+// Avaliações: só clientes logados avaliam, e sempre em nome próprio.
 import express from 'express';
-import db      from '../db.js';
+import { queryOne, run } from '../utils/db-helpers.js';
+import { idValido } from '../utils/validacao.js';
+import { autenticar, apenas, ehDono, negarAcesso } from '../middleware/auth.js';
 
 const router = express.Router();
 
-const queryOne = (sql, params = []) =>
-  new Promise((resolve, reject) =>
-    db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row))));
-
-const run = (sql, params = []) =>
-  new Promise((resolve, reject) =>
-    db.run(sql, params, function (err) { err ? reject(err) : resolve(this); }));
+router.use(autenticar, apenas('cliente'));
 
 // ─── POST /api/avaliacoes ─────────────────────────────────────────────────────
 // Cria a avaliação de um cliente para um tatuador. Se o cliente já avaliou,
 // atualiza a anterior (a tabela tem UNIQUE(cliente_id, tatuador_id)).
 router.post('/', async (req, res) => {
-  const { cliente_id, tatuador_id, nota, comentario } = req.body;
+  const { cliente_id, tatuador_id, nota, comentario } = req.body ?? {};
+  const tatuadorId = idValido(tatuador_id);
 
-  if (!cliente_id || !tatuador_id || nota === undefined) {
+  if (!idValido(cliente_id) || !tatuadorId || nota === undefined) {
     return res.status(400).json({ success: false, message: 'Dados incompletos.' });
   }
+  if (!ehDono(req, cliente_id)) return negarAcesso(res);
 
   const notaNum = Number(nota);
   if (!Number.isInteger(notaNum) || notaNum < 1 || notaNum > 5) {
@@ -28,13 +27,7 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    // Só cliente avalia
-    const cliente = await queryOne('SELECT tipo FROM usuarios WHERE id = ?', [cliente_id]);
-    if (!cliente || cliente.tipo !== 'cliente') {
-      return res.status(403).json({ success: false, message: 'Apenas clientes podem avaliar.' });
-    }
-
-    const tatuador = await queryOne('SELECT id FROM perfis_tatuadores WHERE id = ?', [tatuador_id]);
+    const tatuador = await queryOne('SELECT id FROM perfis_tatuadores WHERE id = ?', [tatuadorId]);
     if (!tatuador) {
       return res.status(404).json({ success: false, message: 'Tatuador não encontrado.' });
     }
@@ -48,19 +41,19 @@ router.post('/', async (req, res) => {
        DO UPDATE SET nota = excluded.nota,
                      comentario = excluded.comentario,
                      criado_em = CURRENT_TIMESTAMP`,
-      [cliente_id, tatuador_id, notaNum, texto || null]
+      [req.usuario.id, tatuadorId, notaNum, texto || null],
     );
 
     // Recalcula a média do tatuador
     const media = await queryOne(
       'SELECT AVG(nota) AS media FROM avaliacoes WHERE tatuador_id = ?',
-      [tatuador_id]
+      [tatuadorId],
     );
     const arredondada = Math.round(media.media * 10) / 10;
 
     await run(
       'UPDATE perfis_tatuadores SET avaliacao_media = ? WHERE id = ?',
-      [arredondada, tatuador_id]
+      [arredondada, tatuadorId],
     );
 
     res.json({ success: true, avaliacao_media: arredondada });
@@ -74,11 +67,12 @@ router.post('/', async (req, res) => {
 // Devolve a avaliação que o cliente já fez (ou null), para preencher o formulário
 router.get('/minha/:cliente_id/:tatuador_id', async (req, res) => {
   const { cliente_id, tatuador_id } = req.params;
+  if (!ehDono(req, cliente_id)) return negarAcesso(res);
 
   try {
     const avaliacao = await queryOne(
       'SELECT nota, comentario FROM avaliacoes WHERE cliente_id = ? AND tatuador_id = ?',
-      [cliente_id, tatuador_id]
+      [req.usuario.id, idValido(tatuador_id)],
     );
     res.json({ success: true, data: avaliacao || null });
   } catch (err) {

@@ -13,9 +13,18 @@ object RetrofitClient {
     private const val BASE_URL = BuildConfig.BASE_URL
 
     private val client = OkHttpClient.Builder()
-        .addInterceptor(
-            HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC }
-        )
+        .addInterceptor(AuthInterceptor())
+        .apply {
+            // O log de requisições só existe no build de debug (nunca em produção)
+            if (BuildConfig.DEBUG) {
+                addInterceptor(
+                    HttpLoggingInterceptor().apply {
+                        level = HttpLoggingInterceptor.Level.BASIC
+                        redactHeader("Authorization")
+                    }
+                )
+            }
+        }
         .build()
 
     val api: ApiService by lazy {

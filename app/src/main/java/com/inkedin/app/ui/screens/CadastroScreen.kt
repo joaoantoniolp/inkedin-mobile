@@ -25,6 +25,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.inkedin.app.ui.components.PoliticaPrivacidadeDialog
 import com.inkedin.app.viewmodel.AuthViewModel
 
 @Composable
@@ -38,6 +39,7 @@ fun CadastroScreen(
     var senha by remember { mutableStateOf("") }
     var senhaVisivel by remember { mutableStateOf(false) }
     var tipo by remember { mutableStateOf("cliente") }
+    var mostrarPolitica by remember { mutableStateOf(false) }
 
     val campoCores = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -156,7 +158,23 @@ fun CadastroScreen(
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        // LGPD: o usuário precisa poder ler como os dados são usados antes de criar a conta
+        TextButton(
+            onClick = { mostrarPolitica = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Text(
+                "Ao criar a conta você concorda com a Política de privacidade e os Termos de uso",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (mostrarPolitica) {
+            PoliticaPrivacidadeDialog(onFechar = { mostrarPolitica = false })
+        }
+
+        Spacer(Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),

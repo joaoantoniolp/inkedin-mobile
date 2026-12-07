@@ -31,6 +31,7 @@ fun LoginScreen(
     onLoginSucesso: (Usuario) -> Unit,
     onIrParaCadastro: () -> Unit,
     mensagemSucesso: String? = null,
+    mensagemAviso: String? = null,
     viewModel: AuthViewModel = viewModel(),
 ) {
     var email by remember { mutableStateOf("") }
@@ -115,6 +116,10 @@ fun LoginScreen(
             mensagemSucesso?.let {
                 Spacer(Modifier.height(12.dp))
                 Text(it, color = InkSuccess, fontSize = 13.sp)
+            }
+            mensagemAviso?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             }
         }
 

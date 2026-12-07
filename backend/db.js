@@ -2,6 +2,8 @@ import sqlite3   from "sqlite3";
 import path      from "path";
 import fs        from "fs";
 import { fileURLToPath } from "url";
+import config    from "./config.js";
+import { gerarHash, ehHash } from "./utils/senha.js";
  
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
@@ -9,7 +11,7 @@ const __dirname  = path.dirname(__filename);
 const Database = sqlite3.verbose().Database;
 
 // Na primeira execução (ex.: máquina nova), cria o banco a partir dos dados de demonstração
-const dbPath   = path.join(__dirname, "database.db");
+const dbPath   = config.dbPath;
 const seedPath = path.join(__dirname, "seed", "database.db");
 if (!fs.existsSync(dbPath) && fs.existsSync(seedPath)) {
   fs.copyFileSync(seedPath, dbPath);
@@ -126,5 +128,26 @@ db.serialize(() => {
       ('Dotwork')
   `);
 });
- 
+
+// Bancos antigos (e o seed original) guardavam a senha em texto puro.
+// Na subida do servidor, toda senha que ainda não é hash vira hash bcrypt.
+// O servidor só começa a aceitar requisições depois disso (veja server.js).
+export const bancoPronto = new Promise((resolve, reject) => db.serialize(() => {
+  db.all("SELECT id, senha FROM usuarios", async (err, usuarios) => {
+    if (err) return reject(err);
+    try {
+      const pendentes = usuarios.filter(u => !ehHash(u.senha));
+      for (const u of pendentes) {
+        const hash = await gerarHash(u.senha);
+        await new Promise((ok, falha) =>
+          db.run("UPDATE usuarios SET senha = ? WHERE id = ?", [hash, u.id], e => (e ? falha(e) : ok())));
+      }
+      if (pendentes.length) console.log(`🔐 ${pendentes.length} senha(s) convertida(s) para hash bcrypt.`);
+      resolve();
+    } catch (e) {
+      reject(e);
+    }
+  });
+}));
+
 export default db;

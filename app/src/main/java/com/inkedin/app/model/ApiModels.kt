@@ -14,6 +14,7 @@ data class LoginRequest(val email: String, val senha: String)
 data class LoginResponse(
     val sucesso: Boolean,
     val usuario: Usuario? = null,
+    val token: String? = null, // JWT enviado nas rotas protegidas
     val mensagem: String? = null,
 )
 

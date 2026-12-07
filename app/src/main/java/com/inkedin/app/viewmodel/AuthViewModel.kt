@@ -65,6 +65,20 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun limparErro() { erro = null }
 
+    var excluindo by mutableStateOf(false)
+        private set
+
+    fun excluirConta(onConcluido: () -> Unit) {
+        viewModelScope.launch {
+            excluindo = true
+            erro = null
+            repo.excluirConta()
+                .onSuccess { onConcluido() }
+                .onFailure { erro = it.message }
+            excluindo = false
+        }
+    }
+
     fun sair(onConcluido: () -> Unit) {
         viewModelScope.launch {
             repo.logout()
