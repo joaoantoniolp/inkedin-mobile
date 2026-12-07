@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Build de release (produção): só HTTPS. Tráfego em texto puro (http://) é bloqueado.
+    O build de debug usa a versão em app/src/debug/res/xml, que libera http:// para o backend local.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

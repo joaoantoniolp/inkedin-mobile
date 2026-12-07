@@ -24,6 +24,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.inkedin.app.model.Usuario
+import com.inkedin.app.network.TokenStore
 import com.inkedin.app.repository.SessionManager
 import com.inkedin.app.ui.components.AbaItem
 import com.inkedin.app.ui.components.BottomNavBar
@@ -87,6 +88,17 @@ private fun AppNavegacao(session: SessionManager, usuarioInicial: Usuario?) {
     val rotaAtual = navController.currentBackStackEntryAsState().value?.destination?.route
     val mostrarBarra = abas.any { it.rota == rotaAtual }
 
+    // Token expirado ou inválido (a API respondeu 401): limpa a sessão e volta para o login
+    val sessaoExpirada by TokenStore.sessaoExpirada.collectAsState()
+    LaunchedEffect(sessaoExpirada) {
+        if (sessaoExpirada) {
+            session.limpar()
+            navController.navigate(Routes.LOGIN) {
+                popUpTo(navController.graph.id) { inclusive = true }
+            }
+        }
+    }
+
     val irParaPainel: (Usuario) -> Unit = { u ->
         val destino = if (u.tipo == "tatuador") Routes.DASHBOARD_TATUADOR else Routes.BUSCA
         navController.navigate(destino) {
@@ -128,6 +140,8 @@ private fun AppNavegacao(session: SessionManager, usuarioInicial: Usuario?) {
                     onIrParaCadastro = { navController.navigate(Routes.CADASTRO) },
                     mensagemSucesso =
                         if (cadastroOk) "Conta criada com sucesso! Entre para continuar." else null,
+                    mensagemAviso =
+                        if (sessaoExpirada) "Sua sessão expirou. Entre novamente." else null,
                 )
             }
 

@@ -2,7 +2,7 @@
 
 Aplicativo Android nativo do **InkedIn**, uma plataforma que conecta pessoas que querem fazer uma tatuagem a tatuadores profissionais. O cliente busca por estilo, cidade, faixa de preço e avaliação; o tatuador mostra seu portfólio e recebe contatos.
 
-> **Status:** em desenvolvimento. O app já tem login e cadastro, busca com filtros, perfil do tatuador, favoritos, avaliações e painel do tatuador (perfil, foto e portfólio). Falta a etapa de segurança e a preparação para produção. O backend (Node.js + Express) fica na pasta `backend/` deste repositório.
+> **Status:** versão acadêmica concluída. O app tem login e cadastro, busca com filtros, perfil do tatuador, favoritos, avaliações, painel do tatuador (perfil, foto e portfólio) e a etapa de segurança (senhas com bcrypt, JWT, validação e exclusão de conta). O que falta é a ida para produção (nuvem com HTTPS, assinatura, chat e Google Play). O backend (Node.js + Express) fica na pasta `backend/` deste repositório.
 
 ---
 
@@ -45,6 +45,7 @@ O InkedIn nasceu como Projeto Integrador do curso de Análise e Desenvolvimento 
 - Favoritar e desfavoritar tatuadores, com lista na aba Favoritos
 - Contato via Instagram e WhatsApp
 - Avaliar tatuadores (nota de 1 a 5 e comentário), com possibilidade de editar a própria avaliação
+- Ler a política de privacidade e excluir a própria conta
 
 **Tatuador**
 - Cadastro como tatuador
@@ -53,6 +54,7 @@ O InkedIn nasceu como Projeto Integrador do curso de Análise e Desenvolvimento 
 - Upload de foto de perfil
 - Publicação e exclusão de fotos no portfólio
 - Link para ver o próprio perfil público
+- Ler a política de privacidade e excluir a própria conta
 
 ---
 
@@ -97,9 +99,9 @@ O InkedIn nasceu como Projeto Integrador do curso de Análise e Desenvolvimento 
 | Rede | Retrofit + OkHttp + Gson | Chamadas HTTP, envio de imagens e conversão de JSON |
 | Imagens | Coil | Carregamento de fotos de perfil e portfólio |
 | Estado | ViewModel + Compose State | Estado de cada tela sobrevivendo a rotações |
-| Sessão | DataStore Preferences | Guarda o usuário logado (equivale ao localStorage da versão web) |
+| Sessão | DataStore Preferences | Guarda o usuário logado e o token JWT (equivale ao localStorage da versão web) |
 
-**Backend (pasta `backend/`):** Node.js + Express, banco SQLite em desenvolvimento, com migração planejada para PostgreSQL. Senhas protegidas com bcryptjs.
+**Backend (pasta `backend/`):** Node.js + Express, banco SQLite em desenvolvimento, com migração planejada para PostgreSQL. Senhas com hash bcrypt, autenticação com JWT e configuração por `.env`. Detalhes em [`backend/README.md`](backend/README.md).
 
 ---
 
@@ -114,7 +116,7 @@ UI (Compose Screens)  ->  ViewModel  ->  Repository  ->  Retrofit (API)
 - **UI:** desenha a tela e reage ao estado. Não faz chamadas de rede.
 - **ViewModel:** guarda o estado da tela (carregando, erro, dados) e decide o que fazer a cada ação do usuário.
 - **Repository:** único ponto que conhece a API. Devolve dados prontos para o ViewModel.
-- **Network:** interface Retrofit com os endpoints.
+- **Network:** interface Retrofit com os endpoints. O `AuthInterceptor` coloca o token JWT em todas as chamadas e, se a API responder `401`, encerra a sessão e o app volta para o login.
 
 Esse fluxo espelha o que já existe na versão web (página -> `fetch` -> rota Express), só que com responsabilidades separadas em arquivos diferentes.
 
@@ -127,7 +129,7 @@ inkedin-mobile/
 ├── app/                      # aplicativo Android (Kotlin)
 │   └── src/main/java/com/inkedin/app/
 │       ├── model/            # data classes que representam o JSON da API
-│       ├── network/          # ApiService e RetrofitClient
+│       ├── network/          # ApiService, RetrofitClient e AuthInterceptor (token JWT)
 │       ├── repository/       # acesso à API por domínio e sessão do usuário
 │       ├── viewmodel/        # estado e lógica de cada tela
 │       ├── navigation/       # rotas e NavGraph
@@ -136,11 +138,16 @@ inkedin-mobile/
 │           ├── components/   # componentes reutilizáveis (cards, chips, estrelas, barra inferior)
 │           └── theme/        # cores, tipografia e tema
 └── backend/                  # API Node.js + Express
-    ├── server.js             # entrada, login e cadastro
+    ├── server.js             # sobe o servidor
+    ├── app.js                # Express: middlewares, rotas e tratamento de erros
+    ├── config.js             # lê as variáveis do .env (modelo em .env.example)
     ├── db.js                 # conexão e criação das tabelas (SQLite)
-    ├── routes/               # tatuadores, portfólio, favoritos e avaliações
-    ├── utils/                # funções de apoio (hash de senha)
-    └── uploads/              # fotos enviadas (não vai para o Git)
+    ├── middleware/           # autenticação JWT e checagem de dono
+    ├── routes/               # login/cadastro, conta, tatuadores, portfólio, favoritos e avaliações
+    ├── utils/                # hash de senha, validação de entradas e helpers do banco
+    ├── test/                 # testes da API (npm test)
+    ├── seed/database.db      # dados de demonstração (copiados para database.db no 1º start)
+    └── uploads/              # fotos enviadas
 ```
 
 ---
@@ -155,7 +162,7 @@ inkedin-mobile/
 | Perfil do tatuador | Cliente e tatuador |
 | Favoritos | Cliente |
 | Painel do tatuador (perfil e portfólio) | Tatuador |
-| Conta (dados e sair) | Cliente e tatuador |
+| Conta (dados, sair, privacidade e excluir conta) | Cliente e tatuador |
 
 A barra de navegação inferior mostra **Buscar, Favoritos e Conta** para clientes e **Painel, Buscar e Conta** para tatuadores.
 
@@ -174,26 +181,27 @@ A barra de navegação inferior mostra **Buscar, Favoritos e Conta** para client
 
 ## Integração com a API
 
-O app consome a API da pasta `backend/` deste repositório.
+O app consome a API da pasta `backend/` deste repositório. As rotas marcadas com 🔒 exigem o cabeçalho `Authorization: Bearer <token>` (o token vem do `/login`) e só aceitam os dados do próprio usuário.
 
 | Método | Endpoint | Tela |
 |--------|----------|------|
-| POST | `/login` | Login |
+| POST | `/login` | Login (devolve `usuario` sem a senha e `token`) |
 | POST | `/cadastro` | Cadastro |
 | GET | `/api/tatuadores` | Busca (aceita `estilo`, `cidade`, `estado`, `preco_max`, `avaliacao_min`, `nome`) |
 | GET | `/api/tatuadores/:id` | Perfil do tatuador |
-| GET | `/api/tatuadores/usuario/:usuario_id` | Painel do tatuador |
-| PUT | `/api/tatuadores/usuario/:usuario_id` | Edição de perfil |
-| GET | `/api/favoritos/:cliente_id` | Favoritos |
-| GET | `/api/favoritos/check/:cliente_id/:tatuador_id` | Perfil (estado do coração) |
-| POST / DELETE | `/api/favoritos` | Favoritar / desfavoritar |
-| POST | `/api/portfolio` | Upload de foto do portfólio |
-| POST | `/api/portfolio/foto-perfil` | Upload de foto de perfil |
-| DELETE | `/api/portfolio/:id` | Excluir foto do portfólio |
-| POST | `/api/avaliacoes` | Avaliar tatuador |
-| GET | `/api/avaliacoes/minha/:cliente_id/:tatuador_id` | Avaliação já feita pelo cliente |
+| GET | `/api/tatuadores/usuario/:usuario_id` 🔒 | Painel do tatuador |
+| PUT | `/api/tatuadores/usuario/:usuario_id` 🔒 | Edição de perfil |
+| GET | `/api/favoritos/:cliente_id` 🔒 | Favoritos |
+| GET | `/api/favoritos/check/:cliente_id/:tatuador_id` 🔒 | Perfil (estado do coração) |
+| POST / DELETE | `/api/favoritos` 🔒 | Favoritar / desfavoritar |
+| POST | `/api/portfolio` 🔒 | Upload de foto do portfólio |
+| POST | `/api/portfolio/foto-perfil` 🔒 | Upload de foto de perfil |
+| DELETE | `/api/portfolio/:id` 🔒 | Excluir foto do portfólio |
+| POST | `/api/avaliacoes` 🔒 | Avaliar tatuador |
+| GET | `/api/avaliacoes/minha/:cliente_id/:tatuador_id` 🔒 | Avaliação já feita pelo cliente |
+| DELETE | `/api/conta` 🔒 | Conta (excluir a própria conta) |
 
-Todas as respostas seguem o formato `{ "success": true, "data": ... }`, exceto `/login` e `/cadastro`, que usam `sucesso`.
+Todas as respostas seguem o formato `{ "success": true, "data": ... }`, exceto `/login` e `/cadastro`, que usam `sucesso`. Sem token válido a resposta é `401`; com token de outro usuário, `403`.
 
 ---
 
@@ -204,7 +212,7 @@ Todas as respostas seguem o formato `{ "success": true, "data": ... }`, exceto `
 - Android Studio atualizado
 - JDK 17 (já incluído no Android Studio)
 - Emulador Android (API 26 ou superior) ou um celular com depuração USB
-- Node.js 20 ou superior (para o backend)
+- Node.js 20.12 ou superior (para o backend)
 
 ### Passo a passo
 
@@ -216,10 +224,11 @@ Todas as respostas seguem o formato `{ "success": true, "data": ... }`, exceto `
 3. Suba o backend (na pasta `backend/` deste repositório):
    ```bash
    cd backend
-   npm install        # só na primeira vez
+   npm install                 # só na primeira vez
+   copy .env.example .env      # só na primeira vez (Linux/macOS: cp); depois troque o JWT_SECRET
    npm start
    ```
-   Ele deve responder em `http://localhost:3000`.
+   Ele deve responder em `http://localhost:3000`. No primeiro start o banco é criado com dados de demonstração (login de teste: `cliente@test.com` / `123456`). Mais detalhes em [`backend/README.md`](backend/README.md).
 4. Rode o app no emulador pelo botão **Run** do Android Studio. Não precisa configurar nada: o build debug já aponta para o seu computador.
 
 ### Endereço da API
@@ -245,10 +254,11 @@ Também dá para passar na linha de comando: `./gradlew assembleDebug -Pinkedin.
 
 - Confira se o backend está de pé abrindo `http://localhost:3000` no navegador do computador.
 - O Firewall do Windows pode bloquear o Node na primeira execução. Permita o acesso quando ele perguntar.
-- Se o backend escuta só em `localhost`, o Node 17+ pode usar apenas IPv6 (`::1`), e o `10.0.2.2` chega por IPv4. Faça o servidor escutar em `0.0.0.0` (por exemplo `app.listen(3000, "0.0.0.0")`).
+- O backend já escuta em `0.0.0.0`, então aceita conexões por IPv4 vindas do `10.0.2.2`.
+- Se o app voltar sozinho para o login com "Sua sessão expirou", o token venceu ou o backend reiniciou sem `.env` (segredo temporário). Basta entrar de novo.
 - Plano B, o túnel do `adb`: rode `adb reverse tcp:3000 tcp:3000` (repita sempre que o emulador reiniciar) e coloque `inkedin.apiUrl.debug=http://localhost:3000/` no `local.properties`.
 
-> O tráfego HTTP em texto puro (`usesCleartextTraffic`) está liberado **apenas para desenvolvimento**. Em produção a API usará HTTPS e essa permissão será removida.
+> O tráfego HTTP em texto puro é liberado **só no build debug** (`app/src/debug/res/xml/network_security_config.xml`). O build release usa `app/src/main/res/xml/network_security_config.xml`, que bloqueia `http://` e exige HTTPS.
 
 ---
 
@@ -277,17 +287,22 @@ chore: atualiza dependências
 
 ## Segurança
 
-Pontos que ainda precisam ser resolvidos **antes de qualquer lançamento real**. O backend atual ainda é a versão acadêmica:
+Itens de segurança da versão acadêmica, todos concluídos:
 
-- [ ] Senhas armazenadas com hash (hoje estão em texto puro)
-- [ ] Autenticação com JWT em todas as rotas protegidas
-- [ ] Variáveis de ambiente (`.env`) em vez de valores fixos no código
-- [ ] HTTPS obrigatório e remoção de `usesCleartextTraffic`
-- [ ] Validação de entradas no servidor
-- [ ] Rotas de perfil e portfólio validando o dono (hoje confiam no `usuario_id` enviado pelo app)
-- [ ] `/login` sem devolver a senha na resposta (hoje a API retorna o registro completo do usuário)
-- [ ] Remover o log de requisições em builds de produção (`HttpLoggingInterceptor`)
-- [ ] Política de privacidade e termos de uso (LGPD)
+- [x] Senhas armazenadas com hash bcrypt (as antigas, em texto puro, são convertidas sozinhas ao subir o backend)
+- [x] Autenticação com JWT em todas as rotas protegidas (o app guarda o token na sessão e envia em cada chamada)
+- [x] Variáveis de ambiente (`.env`) em vez de valores fixos no código (modelo em `backend/.env.example`)
+- [x] HTTPS obrigatório no build release; `http://` liberado só no build debug (`network_security_config`)
+- [x] Validação de entradas no servidor (e-mail, senha, UF, preços, telefone, Instagram, estilos e imagens)
+- [x] Rotas de perfil, portfólio, favoritos e avaliações validando o dono pelo token, e não pelo id enviado pelo app
+- [x] `/login` sem devolver a senha na resposta, e perfil público sem o e-mail do tatuador
+- [x] Log de requisições (`HttpLoggingInterceptor`) só no build debug, com o token ocultado
+- [x] Token fora do backup automático do Android
+- [x] Política de privacidade e termos de uso (LGPD), no app e em [`PRIVACIDADE.md`](PRIVACIDADE.md), com exclusão da própria conta
+
+Os testes da API (`cd backend && npm test`) cobrem hash de senha, login, cadastro, token obrigatório, dono dos dados e exclusão de conta. O CI do GitHub Actions (`.github/workflows/android-ci.yml`) compila o app e roda os testes unitários a cada push na `main` e na `develop`.
+
+**Antes de um lançamento real** ainda falta: hospedar a API com HTTPS de verdade (hoje não há servidor de produção), trocar o SQLite por PostgreSQL e as imagens locais por um serviço de nuvem, e limitar tentativas de login.
 
 Nenhuma credencial ou chave deve ser commitada neste repositório.
 
@@ -314,7 +329,7 @@ Nenhuma credencial ou chave deve ser commitada neste repositório.
 - [x] Upload de foto de perfil e portfólio
 
 **Fase 4: produto real**
-- [ ] Segurança (hash de senha e JWT)
+- [x] Segurança (hash de senha, JWT, validação e LGPD)
 - [ ] Migração do backend para a nuvem com HTTPS
 - [ ] Assinatura mensal para tatuadores
 - [ ] Chat entre cliente e tatuador

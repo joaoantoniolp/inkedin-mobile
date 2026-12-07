@@ -80,4 +80,8 @@ interface ApiService {
         @Path("clienteId") clienteId: Int,
         @Path("tatuadorId") tatuadorId: Int,
     ): ApiResponse<MinhaAvaliacao>
+
+    // LGPD: exclui a conta do usuário logado (identificado pelo token)
+    @DELETE("api/conta")
+    suspend fun excluirConta(): SimpleResponse
 }

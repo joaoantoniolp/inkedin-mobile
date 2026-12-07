@@ -6,6 +6,7 @@ import com.inkedin.app.model.CadastroResponse
 import com.inkedin.app.model.LoginRequest
 import com.inkedin.app.model.Usuario
 import com.inkedin.app.network.RetrofitClient
+import retrofit2.HttpException
 
 class AuthRepository(private val session: SessionManager) {
 
@@ -13,8 +14,9 @@ class AuthRepository(private val session: SessionManager) {
         return try {
             val r = RetrofitClient.api.login(LoginRequest(email, senha))
             val usuario = r.usuario
-            if (r.sucesso && usuario != null) {
-                session.salvar(usuario)
+            val token = r.token
+            if (r.sucesso && usuario != null && token != null) {
+                session.salvar(usuario, token)
                 Result.success(usuario)
             } else {
                 Result.failure(Exception(r.mensagem ?: "Email ou senha incorretos."))
@@ -44,4 +46,21 @@ class AuthRepository(private val session: SessionManager) {
     }
 
     suspend fun logout() = session.limpar()
+
+    // Exclui a conta no servidor e, se deu certo, encerra a sessão no aparelho
+    suspend fun excluirConta(): Result<Unit> {
+        return try {
+            val r = RetrofitClient.api.excluirConta()
+            if (r.success) {
+                session.limpar()
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception(r.message ?: "Não foi possível excluir a conta."))
+            }
+        } catch (e: HttpException) {
+            Result.failure(Exception("O servidor recusou a exclusão (código ${e.code()})."))
+        } catch (e: Exception) {
+            Result.failure(Exception("Não foi possível conectar ao servidor."))
+        }
+    }
 }
