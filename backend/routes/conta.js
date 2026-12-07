@@ -1,13 +1,10 @@
 // Dados da própria conta (LGPD: o usuário pode ver e excluir os seus dados)
 import express from 'express';
-import fs      from 'fs';
-import path    from 'path';
-import { fileURLToPath } from 'url';
 import { query, queryOne, run } from '../utils/db-helpers.js';
 import { autenticar } from '../middleware/auth.js';
+import { apagarArquivo } from '../utils/arquivos.js';
 
 const router     = express.Router();
-const uploadsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'uploads');
 
 router.use(autenticar);
 
@@ -51,7 +48,7 @@ router.delete('/', async (req, res) => {
     `);
 
     for (const arquivo of arquivos) {
-      fs.rm(path.join(uploadsDir, path.basename(arquivo)), { force: true }, () => {});
+      apagarArquivo(arquivo);
     }
 
     res.json({ success: true });

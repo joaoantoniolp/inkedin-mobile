@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,6 +36,13 @@ private val abasCliente = listOf(
     AbaItem(Routes.BUSCA, "Buscar", Icons.Filled.Search),
     AbaItem(Routes.DASHBOARD_CLIENTE, "Favoritos", Icons.Filled.Favorite),
     AbaItem(Routes.CONTA, "Conta", Icons.Filled.Person),
+)
+
+// Quem ainda não entrou na conta pode buscar e ver perfis; a outra aba leva ao login
+private val abasVisitante = listOf(
+    AbaItem(Routes.INICIO, "Início", Icons.Filled.Home),
+    AbaItem(Routes.BUSCA, "Buscar", Icons.Filled.Search),
+    AbaItem(Routes.LOGIN, "Entrar", Icons.Filled.Person),
 )
 
 private val abasTatuador = listOf(
@@ -73,17 +81,26 @@ fun NavGraph() {
 private fun AppNavegacao(session: SessionManager, usuarioInicial: Usuario?) {
     val navController = rememberNavController()
 
-    // Quem já estava logado começa direto no painel certo
+    // Quem já estava logado começa direto no painel certo;
+    // quem não está logado começa na tela de início, como visitante
     val inicio = when (usuarioInicial?.tipo) {
         "tatuador" -> Routes.DASHBOARD_TATUADOR
         "cliente" -> Routes.BUSCA
-        else -> Routes.LOGIN
+        else -> Routes.INICIO
     }
 
     val usuario by session.usuario.collectAsState(initial = usuarioInicial)
     val ehTatuador = usuario?.tipo == "tatuador"
-    val abas = if (ehTatuador) abasTatuador else abasCliente
-    val raiz = if (ehTatuador) Routes.DASHBOARD_TATUADOR else Routes.BUSCA
+    val abas = when {
+        usuario == null -> abasVisitante
+        ehTatuador -> abasTatuador
+        else -> abasCliente
+    }
+    val raiz = when {
+        usuario == null -> Routes.INICIO
+        ehTatuador -> Routes.DASHBOARD_TATUADOR
+        else -> Routes.BUSCA
+    }
 
     val rotaAtual = navController.currentBackStackEntryAsState().value?.destination?.route
     val mostrarBarra = abas.any { it.rota == rotaAtual }
@@ -101,8 +118,9 @@ private fun AppNavegacao(session: SessionManager, usuarioInicial: Usuario?) {
 
     val irParaPainel: (Usuario) -> Unit = { u ->
         val destino = if (u.tipo == "tatuador") Routes.DASHBOARD_TATUADOR else Routes.BUSCA
+        // Limpa a pilha inteira: o visitante pode ter chegado ao login vindo da busca
         navController.navigate(destino) {
-            popUpTo(Routes.LOGIN) { inclusive = true }
+            popUpTo(navController.graph.id) { inclusive = true }
         }
     }
 
@@ -130,6 +148,25 @@ private fun AppNavegacao(session: SessionManager, usuarioInicial: Usuario?) {
             modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
         ) {
 
+            composable(Routes.INICIO) {
+                InicioScreen(
+                    onExplorar = {
+                        navController.navigate(Routes.BUSCA) {
+                            popUpTo(Routes.INICIO) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    // Passa pelo login antes do cadastro: ao terminar, o cadastro
+                    // volta para o login com a mensagem "Conta criada com sucesso"
+                    onCriarConta = {
+                        navController.navigate(Routes.LOGIN)
+                        navController.navigate(Routes.CADASTRO)
+                    },
+                    onEntrar = { navController.navigate(Routes.LOGIN) },
+                )
+            }
+
             composable(Routes.LOGIN) { backStackEntry ->
                 val cadastroOk by backStackEntry.savedStateHandle
                     .getStateFlow("cadastro_ok", false)
@@ -138,6 +175,11 @@ private fun AppNavegacao(session: SessionManager, usuarioInicial: Usuario?) {
                 LoginScreen(
                     onLoginSucesso = irParaPainel,
                     onIrParaCadastro = { navController.navigate(Routes.CADASTRO) },
+                    onExplorarSemLogin = {
+                        navController.navigate(Routes.INICIO) {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                    },
                     mensagemSucesso =
                         if (cadastroOk) "Conta criada com sucesso! Entre para continuar." else null,
                     mensagemAviso =
@@ -172,6 +214,7 @@ private fun AppNavegacao(session: SessionManager, usuarioInicial: Usuario?) {
                 PerfilScreen(
                     tatuadorId = id,
                     onVoltar = { navController.popBackStack() },
+                    onPedirLogin = { navController.navigate(Routes.LOGIN) },
                 )
             }
 

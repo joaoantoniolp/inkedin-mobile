@@ -1,6 +1,7 @@
 package com.inkedin.app.navigation
 
 object Routes {
+    const val INICIO = "inicio" // tela de início para visitantes
     const val LOGIN = "login"
     const val CADASTRO = "cadastro"
     const val BUSCA = "busca"

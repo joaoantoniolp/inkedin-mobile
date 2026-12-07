@@ -2,8 +2,10 @@ package com.inkedin.app.repository
 
 import android.content.Context
 import android.net.Uri
+import com.google.gson.Gson
 import com.inkedin.app.model.PerfilRequest
 import com.inkedin.app.model.PortfolioItem
+import com.inkedin.app.model.SimpleResponse
 import com.inkedin.app.model.Tatuador
 import com.inkedin.app.network.RetrofitClient
 import kotlinx.coroutines.Dispatchers
@@ -17,9 +19,15 @@ import retrofit2.HttpException
 private val TIPOS_ACEITOS = listOf("image/jpeg", "image/png", "image/webp")
 private const val LIMITE_BYTES = 5 * 1024 * 1024 // o backend aceita até 5 MB
 
-private fun mensagemDeErro(e: Exception) =
-    if (e is HttpException) "O servidor recusou a operação (código ${e.code()})."
-    else "Não foi possível conectar ao servidor."
+// Em erro (400, 403...) a API explica o motivo em { "message": "..." }.
+// Mostra essa mensagem (ex.: "Telefone inválido") em vez de só o código.
+private fun mensagemDeErro(e: Exception): String {
+    if (e !is HttpException) return "Não foi possível conectar ao servidor."
+    val doServidor = runCatching {
+        Gson().fromJson(e.response()?.errorBody()?.string(), SimpleResponse::class.java)?.message
+    }.getOrNull()
+    return doServidor ?: "O servidor recusou a operação (código ${e.code()})."
+}
 
 class PainelRepository(private val context: Context) {
 
