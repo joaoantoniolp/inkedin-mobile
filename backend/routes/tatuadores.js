@@ -1,33 +1,10 @@
 // backend/routes/tatuadores.js
 import express from "express";
-import db      from "../db.js";
+import { query, queryOne, run } from "../utils/db-helpers.js";
+import { UFS, idValido, textoOpcional, numeroOpcional } from "../utils/validacao.js";
+import { autenticar, apenas, ehDono, negarAcesso } from "../middleware/auth.js";
 
 const router = express.Router();
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-const query = (sql, params = []) =>
-  new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => {
-      if (err) reject(err);
-      else resolve(rows);
-    });
-  });
-
-const queryOne = (sql, params = []) =>
-  new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => {
-      if (err) reject(err);
-      else resolve(row);
-    });
-  });
-
-const run = (sql, params = []) =>
-  new Promise((resolve, reject) => {
-    db.run(sql, params, function (err) {
-      if (err) reject(err);
-      else resolve(this);
-    });
-  });
 
 // ─── GET /api/tatuadores ──────────────────────────────────────────────────────
 router.get("/", async (req, res) => {
@@ -81,8 +58,10 @@ router.get("/", async (req, res) => {
 
 // ─── GET /api/tatuadores/usuario/:usuario_id ──────────────────────────────────
 // DEVE vir ANTES de /:id para não ser capturada como id genérico
-router.get("/usuario/:usuario_id", async (req, res) => {
-  const { usuario_id } = req.params;
+// Só o próprio tatuador logado acessa o seu painel
+router.get("/usuario/:usuario_id", autenticar, apenas("tatuador"), async (req, res) => {
+  if (!ehDono(req, req.params.usuario_id)) return negarAcesso(res);
+  const usuario_id = req.usuario.id;
 
   try {
     const tatuador = await queryOne(`
@@ -126,9 +105,35 @@ router.get("/usuario/:usuario_id", async (req, res) => {
 });
 
 // ─── PUT /api/tatuadores/usuario/:usuario_id ──────────────────────────────────
-router.put("/usuario/:usuario_id", async (req, res) => {
-  const { usuario_id } = req.params;
-  const { bio, estudio, cidade, estado, valor_minimo, valor_maximo, instagram, estilos, telefone } = req.body;
+router.put("/usuario/:usuario_id", autenticar, apenas("tatuador"), async (req, res) => {
+  if (!ehDono(req, req.params.usuario_id)) return negarAcesso(res);
+  const usuario_id = req.usuario.id;
+
+  // Validação das entradas
+  const corpo        = req.body ?? {};
+  const bio          = textoOpcional(corpo.bio, 500);
+  const estudio      = textoOpcional(corpo.estudio, 100);
+  const cidade       = textoOpcional(corpo.cidade, 100);
+  const estadoTexto  = textoOpcional(corpo.estado, 2);
+  const estado       = estadoTexto ? estadoTexto.toUpperCase() : null;
+  const instagram    = textoOpcional(corpo.instagram, 60)?.replace(/^@/, "") ?? null;
+  const valor_minimo = numeroOpcional(corpo.valor_minimo);
+  const valor_maximo = numeroOpcional(corpo.valor_maximo);
+  const estilos      = corpo.estilos;
+  const telefone     = corpo.telefone === undefined
+    ? undefined
+    : (String(corpo.telefone ?? "").replace(/\D/g, "") || null);
+
+  const erro =
+    estado && !UFS.includes(estado)                     ? "Estado inválido. Use a sigla, ex.: GO." :
+    Number.isNaN(valor_minimo) || Number.isNaN(valor_maximo) ? "Os preços devem ser números positivos." :
+    valor_maximo > 0 && valor_minimo > valor_maximo     ? "O preço mínimo não pode ser maior que o máximo." :
+    estilos !== undefined && (!Array.isArray(estilos) || estilos.length > 20 || estilos.some(e => typeof e !== "string"))
+                                                        ? "Lista de estilos inválida." :
+    telefone && (telefone.length < 10 || telefone.length > 13) ? "Telefone inválido. Use DDD + número." :
+    instagram && !/^[A-Za-z0-9._]{1,30}$/.test(instagram)    ? "Usuário do Instagram inválido." :
+    null;
+  if (erro) return res.status(400).json({ success: false, message: erro });
 
   try {
     const existente = await queryOne(
@@ -154,7 +159,7 @@ router.put("/usuario/:usuario_id", async (req, res) => {
 
     // Só mexe no telefone se ele veio na requisição (o painel do site não envia)
     if (telefone !== undefined) {
-      await run('UPDATE usuarios SET telefone = ? WHERE id = ?', [telefone || null, usuario_id]);
+      await run('UPDATE usuarios SET telefone = ? WHERE id = ?', [telefone, usuario_id]);
     }
 
     await run('DELETE FROM tatuador_estilos WHERE tatuador_id = ?', [tatuadorId]);
@@ -181,11 +186,13 @@ router.put("/usuario/:usuario_id", async (req, res) => {
 // ─── GET /api/tatuadores/:id ──────────────────────────────────────────────────
 // DEVE vir POR ÚLTIMO pois captura qualquer string como :id
 router.get("/:id", async (req, res) => {
-  const { id } = req.params;
+  const id = idValido(req.params.id);
+  if (!id) return res.status(404).json({ success: false, message: "Tatuador não encontrado." });
 
   try {
+    // O e-mail não é exposto no perfil público (LGPD: só o necessário para contato)
     const tatuador = await queryOne(`
-      SELECT pt.id, u.nome, u.email, u.telefone, pt.bio, pt.estudio, pt.cidade, pt.estado,
+      SELECT pt.id, u.nome, u.telefone, pt.bio, pt.estudio, pt.cidade, pt.estado,
              pt.valor_minimo, pt.valor_maximo, pt.avaliacao_media, pt.instagram,
              pt.foto_perfil, GROUP_CONCAT(e.nome, ', ') AS estilos
       FROM perfis_tatuadores pt

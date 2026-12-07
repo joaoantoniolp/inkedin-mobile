@@ -1,18 +1,33 @@
+// Favoritos do cliente. Todas as rotas exigem login de cliente, e cada cliente só mexe nos próprios.
 import express from 'express';
-import db      from '../db.js';
+import { query, queryOne, run } from '../utils/db-helpers.js';
+import { idValido } from '../utils/validacao.js';
+import { autenticar, apenas, ehDono, negarAcesso } from '../middleware/auth.js';
 
 const router = express.Router();
 
-const query = (sql, params = []) => new Promise((res, rej) =>
-  db.all(sql, params, (err, rows) => err ? rej(err) : res(rows)));
-const queryOne = (sql, params = []) => new Promise((res, rej) =>
-  db.get(sql, params, (err, row) => err ? rej(err) : res(row)));
-const run = (sql, params = []) => new Promise((res, rej) =>
-  db.run(sql, params, function(err) { err ? rej(err) : res(this); }));
+router.use(autenticar, apenas('cliente'));
+
+// Verifica se um tatuador já está nos favoritos
+// (declarada antes de /:cliente_id para não ser capturada por ela)
+router.get('/check/:cliente_id/:tatuador_id', async (req, res) => {
+  const { cliente_id, tatuador_id } = req.params;
+  if (!ehDono(req, cliente_id)) return negarAcesso(res);
+
+  try {
+    const fav = await queryOne(
+      'SELECT id FROM favoritos WHERE cliente_id = ? AND tatuador_id = ?',
+      [req.usuario.id, idValido(tatuador_id)],
+    );
+    res.json({ success: true, favoritado: !!fav });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Erro ao verificar favorito.' });
+  }
+});
 
 // Lista todos os tatuadores favoritados por um cliente
 router.get('/:cliente_id', async (req, res) => {
-  const { cliente_id } = req.params;
+  if (!ehDono(req, req.params.cliente_id)) return negarAcesso(res);
 
   try {
     const favoritos = await query(`
@@ -35,7 +50,7 @@ router.get('/:cliente_id', async (req, res) => {
       WHERE f.cliente_id = ?
       GROUP BY pt.id
       ORDER BY f.criado_em DESC
-    `, [cliente_id]);
+    `, [req.usuario.id]);
 
     const resultado = favoritos.map(t => ({
       ...t,
@@ -49,18 +64,32 @@ router.get('/:cliente_id', async (req, res) => {
   }
 });
 
+// Lê e valida o corpo { cliente_id, tatuador_id } de POST e DELETE
+const lerCorpo = (req, res) => {
+  const tatuadorId = idValido(req.body?.tatuador_id);
+  if (!idValido(req.body?.cliente_id) || !tatuadorId) {
+    res.status(400).json({ success: false, message: 'Dados incompletos.' });
+    return null;
+  }
+  if (!ehDono(req, req.body.cliente_id)) {
+    negarAcesso(res);
+    return null;
+  }
+  return tatuadorId;
+};
+
 // Adiciona um tatuador aos favoritos
 router.post('/', async (req, res) => {
-  const { cliente_id, tatuador_id } = req.body;
-
-  if (!cliente_id || !tatuador_id) {
-    return res.status(400).json({ success: false, message: 'Dados incompletos.' });
-  }
+  const tatuadorId = lerCorpo(req, res);
+  if (!tatuadorId) return;
 
   try {
+    const tatuador = await queryOne('SELECT id FROM perfis_tatuadores WHERE id = ?', [tatuadorId]);
+    if (!tatuador) return res.status(404).json({ success: false, message: 'Tatuador não encontrado.' });
+
     await run(
       'INSERT OR IGNORE INTO favoritos (cliente_id, tatuador_id) VALUES (?, ?)',
-      [cliente_id, tatuador_id]
+      [req.usuario.id, tatuadorId],
     );
     res.json({ success: true });
   } catch (err) {
@@ -71,32 +100,18 @@ router.post('/', async (req, res) => {
 
 // Remove um tatuador dos favoritos
 router.delete('/', async (req, res) => {
-  const { cliente_id, tatuador_id } = req.body;
+  const tatuadorId = lerCorpo(req, res);
+  if (!tatuadorId) return;
 
   try {
     await run(
       'DELETE FROM favoritos WHERE cliente_id = ? AND tatuador_id = ?',
-      [cliente_id, tatuador_id]
+      [req.usuario.id, tatuadorId],
     );
     res.json({ success: true });
   } catch (err) {
     console.error('Erro ao desfavoritar:', err);
     res.status(500).json({ success: false, message: 'Erro ao desfavoritar.' });
-  }
-});
-
-// Verifica se um tatuador já está nos favoritos
-router.get('/check/:cliente_id/:tatuador_id', async (req, res) => {
-  const { cliente_id, tatuador_id } = req.params;
-
-  try {
-    const fav = await queryOne(
-      'SELECT id FROM favoritos WHERE cliente_id = ? AND tatuador_id = ?',
-      [cliente_id, tatuador_id]
-    );
-    res.json({ success: true, favoritado: !!fav });
-  } catch (err) {
-    res.status(500).json({ success: false, message: 'Erro ao verificar favorito.' });
   }
 });
 
