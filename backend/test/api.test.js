@@ -6,6 +6,10 @@ import fs   from 'fs';
 import os   from 'os';
 import path from 'path';
 
+// Silencia os logs do servidor durante os testes. As mensagens com emoji, misturadas à saída
+// do runner, às vezes quebram o node --test com "Unable to deserialize cloned data".
+console.log = console.warn = console.error = () => {};
+
 const pastaTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'inkedin-'));
 process.env.DB_PATH    = path.join(pastaTmp, 'test.db');
 process.env.JWT_SECRET = 'segredo-de-teste';
@@ -147,4 +151,23 @@ test('usuário exclui a própria conta e não consegue mais entrar', async () =>
   assert.equal((await api('GET', '/api/conta', { token })).json.data.email, 'apagar@teste.com');
   assert.equal((await api('DELETE', '/api/conta', { token })).status, 200);
   assert.equal((await login('apagar@teste.com')).sucesso, false);
+});
+
+test('tatuador troca a foto de perfil e a foto do seed continua no disco', async () => {
+  const { token, usuario } = await login('andressa@ink.com');
+  const fotoSeed = path.join(import.meta.dirname, '..', 'uploads', 'perfil-1782008542781.jpg');
+  assert.ok(fs.existsSync(fotoSeed));
+
+  const form = new FormData();
+  form.append('imagem', new Blob([fs.readFileSync(fotoSeed)], { type: 'image/jpeg' }), 'foto.jpg');
+  form.append('usuario_id', String(usuario.id));
+  const r = await fetch(`${base}/api/portfolio/foto-perfil`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form,
+  });
+  const json = await r.json();
+  assert.equal(r.status, 200);
+
+  await new Promise(ok => setTimeout(ok, 100)); // a remoção do arquivo antigo é assíncrona
+  assert.ok(fs.existsSync(fotoSeed), 'a foto do seed não pode ser apagada');
+  fs.rmSync(path.join(import.meta.dirname, '..', 'uploads', json.data.foto_perfil), { force: true });
 });

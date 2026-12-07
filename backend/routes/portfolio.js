@@ -1,23 +1,15 @@
 import express  from 'express';
 import multer   from 'multer';
-import path     from 'path';
-import fs       from 'fs';
 import crypto   from 'crypto';
-import { fileURLToPath } from 'url';
 import { queryOne, run } from '../utils/db-helpers.js';
+import { apagarArquivo, uploadsDir } from '../utils/arquivos.js';
 import { idValido, textoOpcional } from '../utils/validacao.js';
 import { autenticar, apenas, ehDono, negarAcesso } from '../middleware/auth.js';
 
 const router    = express.Router();
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const uploadsDir = path.join(__dirname, '..', 'uploads');
 const EXTENSOES  = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
-// Apaga um arquivo de uploads/ sem derrubar a requisição se ele não existir
-const apagarArquivo = (nome) => {
-  if (nome) fs.rm(path.join(uploadsDir, path.basename(nome)), { force: true }, () => {});
-};
 
 // Configuração do Multer (upload de imagens)
 const storage = multer.diskStorage({
