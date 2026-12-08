@@ -30,6 +30,8 @@ import com.inkedin.app.viewmodel.AuthViewModel
 fun LoginScreen(
     onLoginSucesso: (Usuario) -> Unit,
     onIrParaCadastro: () -> Unit,
+    onExplorarSemLogin: () -> Unit = {},
+    onEsqueciSenha: () -> Unit = {},
     mensagemSucesso: String? = null,
     mensagemAviso: String? = null,
     viewModel: AuthViewModel = viewModel(),
@@ -112,6 +114,13 @@ fun LoginScreen(
             modifier = Modifier.fillMaxWidth(),
         )
 
+        TextButton(
+            onClick = onEsqueciSenha,
+            modifier = Modifier.align(Alignment.End),
+        ) {
+            Text("Esqueci minha senha", color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
+        }
+
         if (viewModel.erro == null) {
             mensagemSucesso?.let {
                 Spacer(Modifier.height(12.dp))
@@ -162,6 +171,14 @@ fun LoginScreen(
             TextButton(onClick = onIrParaCadastro) {
                 Text("Cadastre-se grátis", color = MaterialTheme.colorScheme.primary)
             }
+        }
+
+        // Login não é obrigatório: dá para buscar tatuadores e ver perfis sem conta
+        TextButton(
+            onClick = onExplorarSemLogin,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Explorar sem entrar", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

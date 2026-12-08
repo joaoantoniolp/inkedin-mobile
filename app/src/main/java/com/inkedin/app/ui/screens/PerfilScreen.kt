@@ -49,6 +49,7 @@ import com.inkedin.app.viewmodel.PerfilViewModel
 fun PerfilScreen(
     tatuadorId: Int,
     onVoltar: () -> Unit,
+    onPedirLogin: () -> Unit = {},
     viewModel: PerfilViewModel = viewModel(),
 ) {
     LaunchedEffect(tatuadorId) { viewModel.carregar(tatuadorId) }
@@ -59,6 +60,9 @@ fun PerfilScreen(
 
     val tatuador = viewModel.tatuador
     val ehCliente = viewModel.usuario?.tipo == "cliente"
+    // Visitante (sem login) vê o coração e o botão de avaliar, mas é convidado a entrar
+    val ehVisitante = viewModel.usuario == null
+    var motivoLogin by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -79,9 +83,15 @@ fun PerfilScreen(
                     tint = MaterialTheme.colorScheme.onBackground,
                 )
             }
-            if (ehCliente && tatuador != null) {
+            if ((ehCliente || ehVisitante) && tatuador != null) {
                 IconButton(
-                    onClick = { viewModel.alternarFavorito() },
+                    onClick = {
+                        if (ehVisitante) {
+                            motivoLogin = "Entre na sua conta para salvar tatuadores nos favoritos."
+                        } else {
+                            viewModel.alternarFavorito()
+                        }
+                    },
                     enabled = !viewModel.processandoFavorito,
                 ) {
                     Icon(
@@ -122,9 +132,16 @@ fun PerfilScreen(
                 aba = aba,
                 onAba = { aba = it },
                 onFoto = { fotoAberta = it },
-                podeAvaliar = ehCliente,
+                podeAvaliar = ehCliente || ehVisitante,
                 jaAvaliou = viewModel.minhaAvaliacao != null,
-                onAvaliar = { viewModel.limparErroAvaliacao(); mostrarAvaliar = true },
+                onAvaliar = {
+                    if (ehVisitante) {
+                        motivoLogin = "Entre na sua conta para avaliar este tatuador."
+                    } else {
+                        viewModel.limparErroAvaliacao()
+                        mostrarAvaliar = true
+                    }
+                },
             )
         }
     }
@@ -141,6 +158,20 @@ fun PerfilScreen(
                 viewModel.avaliar(nota, comentario) { mostrarAvaliar = false }
             },
             onFechar = { mostrarAvaliar = false },
+        )
+    }
+
+    motivoLogin?.let { motivo ->
+        AlertDialog(
+            onDismissRequest = { motivoLogin = null },
+            title = { Text("Entre para continuar") },
+            text = { Text(motivo) },
+            confirmButton = {
+                TextButton(onClick = { motivoLogin = null; onPedirLogin() }) { Text("Entrar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { motivoLogin = null }) { Text("Agora não") }
+            },
         )
     }
 }
